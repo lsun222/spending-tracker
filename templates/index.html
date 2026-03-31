@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spending Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f5f5f7; color: #1d1d1f; min-height: 100vh; }
+
+    /* ── Header ── */
+    header { background: #fff; border-bottom: 1px solid #e5e5e5; padding: 0 32px; height: 56px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 10; }
+    header h1 { font-size: 18px; font-weight: 600; }
+    .header-right { display: flex; gap: 12px; align-items: center; }
+
+    /* ── Tabs ── */
+    .tabs { display: flex; gap: 2px; background: #f2f2f7; border-radius: 10px; padding: 3px; }
+    .tab { padding: 5px 18px; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; border: none; background: transparent; color: #6e6e73; transition: all .15s; }
+    .tab.active { background: #fff; color: #1d1d1f; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+
+    select, button { font-size: 14px; border-radius: 8px; border: 1px solid #d1d1d6; padding: 6px 12px; background: #fff; cursor: pointer; outline: none; }
+    select:focus, button:focus { border-color: #0071e3; }
+    button.primary { background: #0071e3; color: #fff; border-color: #0071e3; }
+    button.primary:hover { background: #0077ed; }
+    button.danger { color: #ff3b30; border-color: #ff3b30; font-size: 12px; }
+
+    main { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
+
+    /* ── Upload zone ── */
+    .upload-zone { background: #fff; border: 2px dashed #c7c7cc; border-radius: 16px; padding: 36px 40px; text-align: center; cursor: pointer; transition: border-color .2s, background .2s; margin-bottom: 32px; }
+    .upload-zone:hover, .upload-zone.drag-over { border-color: #0071e3; background: #f0f6ff; }
+    .upload-zone input[type=file] { display: none; }
+    .upload-zone .icon { font-size: 34px; margin-bottom: 10px; }
+    .upload-zone strong { font-size: 15px; }
+    .upload-zone p { color: #6e6e73; font-size: 13px; margin-top: 4px; }
+
+    .upload-controls { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; margin-top: 16px; }
+    .upload-controls input[type=text] { font-size: 14px; border-radius: 8px; border: 1px solid #d1d1d6; padding: 6px 12px; outline: none; width: 210px; }
+    .upload-controls input[type=text]:focus { border-color: #0071e3; }
+
+    /* account type radio pills */
+    .acct-type { display: flex; gap: 6px; }
+    .acct-type label { display: flex; align-items: center; gap: 5px; padding: 5px 12px; border-radius: 20px; border: 1px solid #d1d1d6; font-size: 13px; cursor: pointer; transition: all .15s; }
+    .acct-type input[type=radio] { display: none; }
+    .acct-type label:has(input:checked) { background: #0071e3; color: #fff; border-color: #0071e3; }
+
+    .toast { display: none; margin-top: 12px; padding: 10px 16px; border-radius: 8px; font-size: 13px; }
+    .toast.success { background: #e8f8f0; color: #1a7a4a; display: block; }
+    .toast.error   { background: #fff0f0; color: #cc0000; display: block; }
+
+    /* ── Cards ── */
+    .summary-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 28px; }
+    .card { background: #fff; border-radius: 14px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+    .card .label { font-size: 11px; color: #6e6e73; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 6px; }
+    .card .value { font-size: 26px; font-weight: 700; }
+    .card .sub   { font-size: 12px; color: #6e6e73; margin-top: 4px; }
+
+    /* ── Charts ── */
+    .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 28px; }
+    @media(max-width:700px){ .charts-row { grid-template-columns: 1fr; } }
+    .chart-card { background: #fff; border-radius: 14px; padding: 24px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+    .chart-card h2 { font-size: 15px; font-weight: 600; margin-bottom: 18px; }
+    .chart-card canvas { max-height: 300px; }
+
+    /* cashflow full-width */
+    .chart-card.full { grid-column: 1 / -1; }
+    .cashflow-legend { display: flex; gap: 20px; margin-bottom: 16px; flex-wrap: wrap; }
+    .cashflow-legend span { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+    .cashflow-legend .dot { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+    /* ── Table ── */
+    .table-card { background: #fff; border-radius: 14px; padding: 24px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+    .table-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .table-header h2 { font-size: 15px; font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { text-align: left; padding: 8px 12px; color: #6e6e73; font-weight: 500; border-bottom: 1px solid #e5e5ea; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; }
+    td { padding: 10px 12px; border-bottom: 1px solid #f2f2f7; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #f9f9fb; }
+    .amount { font-variant-numeric: tabular-nums; text-align: right; font-weight: 500; }
+
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: opacity .15s; }
+    .badge:hover { opacity: 0.75; }
+
+    /* ── Category list ── */
+    .cat-list { display: flex; flex-direction: column; gap: 8px; }
+    .cat-row { display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 4px 0; }
+    .cat-row:hover .cat-bar-fill { filter: brightness(0.92); }
+    .cat-dot { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+    .cat-name { font-size: 13px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cat-bar-track { flex: 2; height: 6px; background: #f2f2f7; border-radius: 99px; overflow: hidden; }
+    .cat-bar-fill  { height: 100%; border-radius: 99px; transition: width .4s ease; }
+    .cat-amount { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 64px; text-align: right; }
+    .cat-pct { font-size: 11px; color: #6e6e73; min-width: 36px; text-align: right; }
+
+    /* ── Reclassify modal ── */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.3); z-index: 300; display: flex; align-items: center; justify-content: center; }
+    .modal { background: #fff; border-radius: 16px; padding: 24px; width: 400px; box-shadow: 0 16px 48px rgba(0,0,0,.18); }
+    .modal h3 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+    .modal p  { font-size: 13px; color: #6e6e73; margin-bottom: 18px; line-height: 1.5; }
+    .modal p strong { color: #1d1d1f; }
+    .modal-actions { display: flex; flex-direction: column; gap: 8px; }
+    .modal-btn { width: 100%; padding: 10px 14px; border-radius: 10px; border: 1px solid #d1d1d6; font-size: 13px; text-align: left; cursor: pointer; background: #fff; transition: background .15s; display: flex; justify-content: space-between; align-items: center; }
+    .modal-btn:hover { background: #f2f2f7; }
+    .modal-btn.primary { background: #0071e3; color: #fff; border-color: #0071e3; }
+    .modal-btn.primary:hover { background: #0077ed; }
+    .modal-btn .count { font-size: 12px; opacity: .75; }
+    .modal-skip { margin-top: 4px; width: 100%; padding: 8px; border: none; background: none; font-size: 13px; color: #6e6e73; cursor: pointer; border-radius: 8px; }
+    .modal-skip:hover { background: #f2f2f7; }
+
+    /* ── Sliding window ── */
+    .sw-desc { font-family: ui-monospace, monospace; font-size: 13px; line-height: 2; padding: 10px 12px; background: #f9f9fb; border-radius: 10px; margin-bottom: 14px; word-break: break-all; user-select: none; }
+    .sw-desc .sw-before { color: #b0b0b8; }
+    .sw-desc .sw-sel    { background: #0071e3; color: #fff; border-radius: 3px; padding: 1px 0; }
+    .sw-desc .sw-after  { color: #b0b0b8; }
+    .sw-sliders { position: relative; margin-bottom: 14px; }
+    .sw-sliders input[type=range] { position: absolute; width: 100%; height: 4px; -webkit-appearance: none; appearance: none; background: transparent; pointer-events: none; top: 0; left: 0; }
+    .sw-sliders input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #0071e3; cursor: pointer; pointer-events: all; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25); margin-top: -7px; }
+    .sw-sliders input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: #e5e5ea; }
+    .sw-track-fill { position: absolute; height: 4px; background: #0071e3; border-radius: 2px; top: 0; pointer-events: none; }
+    .sw-sliders-wrap { position: relative; height: 18px; margin-bottom: 8px; }
+    .sw-labels { display: flex; justify-content: space-between; font-size: 11px; color: #6e6e73; margin-bottom: 12px; }
+    .sw-count { font-size: 13px; margin-bottom: 16px; color: #6e6e73; min-height: 20px; }
+    .sw-count strong { color: #1d1d1f; }
+    .sw-count .sw-match-str { font-family: ui-monospace, monospace; color: #0071e3; }
+
+    /* ── Accounts popover ── */
+    .acct-popover { position: fixed; background: #fff; border: 1px solid #d1d1d6; border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,.14); padding: 8px; z-index: 200; min-width: 260px; }
+    .acct-popover-header { font-size: 11px; font-weight: 600; color: #6e6e73; text-transform: uppercase; letter-spacing: .5px; padding: 6px 10px 4px; }
+    .acct-item { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; }
+    .acct-item:hover { background: #f9f9fb; }
+    .acct-item-name { flex: 1; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .acct-item-count { font-size: 12px; color: #6e6e73; }
+    .acct-delete-btn { background: none; border: none; padding: 2px 6px; border-radius: 6px; cursor: pointer; font-size: 14px; color: #c0c0c8; line-height: 1; }
+    .acct-delete-btn:hover { background: #fff0f0; color: #ff3b30; }
+    .acct-divider { border: none; border-top: 1px solid #f2f2f7; margin: 6px 0; }
+    .acct-clear-all { width: 100%; text-align: left; background: none; border: none; padding: 7px 10px; border-radius: 8px; font-size: 13px; color: #ff3b30; cursor: pointer; }
+    .acct-clear-all:hover { background: #fff0f0; }
+
+    /* ── Category popover ── */
+    .cat-popover { position: fixed; background: #fff; border: 1px solid #d1d1d6; border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,.14); padding: 8px; z-index: 200; min-width: 210px; }
+    .cat-popover input { width: 100%; font-size: 13px; border: 1px solid #d1d1d6; border-radius: 7px; padding: 6px 10px; outline: none; margin-bottom: 6px; }
+    .cat-popover input:focus { border-color: #0071e3; }
+    .cat-popover ul { list-style: none; max-height: 200px; overflow-y: auto; }
+    .cat-popover ul li { padding: 6px 10px; border-radius: 7px; font-size: 13px; cursor: pointer; }
+    .cat-popover ul li:hover { background: #f2f2f7; }
+    .cat-popover ul li.active { background: #e8f0fe; color: #0071e3; font-weight: 500; }
+
+    .empty { text-align: center; padding: 60px 24px; color: #6e6e73; }
+    .empty .icon { font-size: 48px; margin-bottom: 12px; }
+    .loading { opacity: 0.5; pointer-events: none; }
+
+    /* tab panels */
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* positive savings */
+    .positive { color: #1a7a4a; }
+    .negative { color: #cc0000; }
+
+    /* excluded transactions */
+    .tx-excluded td { opacity: 0.45; }
+    .tx-excluded .tx-desc { text-decoration: line-through; }
+    .badge-exclude { background: #f2f2f7 !important; color: #8e8e93 !important; }
+
+    /* EXCLUDE pin in category popover */
+    .cat-exclude-pin { padding: 6px 10px; border-radius: 7px; font-size: 13px; cursor: pointer; color: #8e8e93; border-bottom: 1px solid #f2f2f7; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+    .cat-exclude-pin:hover { background: #f2f2f7; }
+    .cat-exclude-pin.active { background: #fff0f0; color: #ff3b30; font-weight: 500; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>💳 Spending Tracker</h1>
+  <div class="header-right">
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('dashboard')">Dashboard</button>
+      <button class="tab"        onclick="switchTab('cashflow')">Cashflow</button>
+    </div>
+    <select id="accountFilter"><option value="">All accounts</option></select>
+    <select id="monthSelect"><option value="">All months</option></select>
+    <button class="danger" id="manageBtn" onclick="toggleAccountsPopover(event)">Manage data ▾</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- ── Upload ── -->
+  <div class="upload-zone" id="dropZone">
+    <input type="file" id="fileInput" accept=".csv" />
+    <div class="icon">📂</div>
+    <strong>Drop your bank CSV here or click to select</strong>
+    <p>Any bank — format is auto-detected from your CSV headers</p>
+    <div class="upload-controls">
+      <input type="text" id="accountName" placeholder="Account label (e.g. Sapphire, Checking)" />
+      <button class="primary" onclick="document.getElementById('fileInput').click()">Choose file</button>
+    </div>
+    <div class="toast" id="uploadToast"></div>
+  </div>
+
+  <!-- ── Dashboard tab ── -->
+  <div class="panel active" id="panel-dashboard">
+
+    <div class="summary-row">
+      <div class="card">
+        <div class="label">Total Spent</div>
+        <div class="value" id="totalSpent">—</div>
+        <div class="sub" id="summaryPeriod">select a month</div>
+      </div>
+      <div class="card">
+        <div class="label">Transactions</div>
+        <div class="value" id="txCount">—</div>
+        <div class="sub">imported</div>
+      </div>
+      <div class="card">
+        <div class="label">Top Category</div>
+        <div class="value" id="topCategory" style="font-size:16px">—</div>
+        <div class="sub" id="topCategoryAmount">—</div>
+      </div>
+      <div class="card">
+        <div class="label">Avg / Month</div>
+        <div class="value" id="avgMonth">—</div>
+        <div class="sub">across months</div>
+      </div>
+    </div>
+
+    <div class="charts-row">
+      <div class="chart-card">
+        <h2>Spending by Category</h2>
+        <div id="categoryList"></div>
+      </div>
+      <div class="chart-card">
+        <h2>Category Breakdown</h2>
+        <canvas id="doughnutChart"></canvas>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <div class="table-header">
+        <h2 id="txTitle">Transactions</h2>
+        <div style="display:flex;gap:10px;align-items:center">
+          <label style="font-size:13px;color:#6e6e73;cursor:pointer;display:flex;align-items:center;gap:5px;white-space:nowrap">
+            <input type="checkbox" id="showExcluded" style="cursor:pointer" /> Show excluded
+          </label>
+          <select id="categoryFilter"><option value="">All categories</option></select>
+        </div>
+      </div>
+      <div id="txBody"></div>
+    </div>
+
+  </div><!-- /panel-dashboard -->
+
+  <!-- ── Cashflow tab ── -->
+  <div class="panel" id="panel-cashflow">
+
+    <div class="summary-row">
+      <div class="card">
+        <div class="label">Total Income</div>
+        <div class="value positive" id="cfIncome">—</div>
+        <div class="sub" id="cfPeriod">all months</div>
+      </div>
+      <div class="card">
+        <div class="label">Total Spending</div>
+        <div class="value" id="cfSpending">—</div>
+        <div class="sub">all purchases</div>
+      </div>
+      <div class="card">
+        <div class="label">Net Savings</div>
+        <div class="value" id="cfSavings">—</div>
+        <div class="sub">income − spending</div>
+      </div>
+      <div class="card">
+        <div class="label">Savings Rate</div>
+        <div class="value" id="cfRate">—</div>
+        <div class="sub">of income saved</div>
+      </div>
+    </div>
+
+    <div class="charts-row">
+      <div class="chart-card full">
+        <h2>Monthly Cashflow</h2>
+        <div class="cashflow-legend">
+          <span><span class="dot" style="background:#34c759"></span>Income</span>
+          <span><span class="dot" style="background:#ff6b35"></span>Spending</span>
+          <span><span class="dot" style="background:#0071e3"></span>Savings</span>
+        </div>
+        <canvas id="cashflowChart" style="max-height:340px"></canvas>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <div class="table-header">
+        <h2>Income Transactions</h2>
+      </div>
+      <div id="incomeBody"></div>
+    </div>
+
+  </div><!-- /panel-cashflow -->
+
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = n => '$' + (+n).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+const COLORS = [
+  '#0071e3','#ff6b35','#34c759','#ff9500','#af52de',
+  '#5ac8fa','#ff2d55','#30b0c7','#a2845e','#636366',
+  '#ff6961','#77dd77','#fdfd96','#84b6f4','#fdcae1',
+  '#b39eb5','#ffb347','#87ceeb','#dea5a4','#99c5c4',
+];
+
+let doughnutChart, cashflowChart;
+let allSpending = {};
+let allTransactions = [];
+let allKnownCategories = [];
+let currentTab = 'dashboard';
+let showExcluded = false;
+
+// ── Tab switching ─────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach((el, i) => {
+    el.classList.toggle('active', ['dashboard','cashflow'][i] === tab);
+  });
+  document.querySelectorAll('.panel').forEach(el => el.classList.remove('active'));
+  $('panel-' + tab).classList.add('active');
+  if (tab === 'cashflow') loadCashflow();
+}
+
+// ── Upload ────────────────────────────────────────────────────────────────────
+const dropZone = $('dropZone');
+dropZone.addEventListener('click', e => {
+  if (!['BUTTON','INPUT','LABEL'].includes(e.target.tagName)) $('fileInput').click();
+});
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  if (e.dataTransfer.files[0]) uploadFile(e.dataTransfer.files[0]);
+});
+$('fileInput').addEventListener('change', e => { if (e.target.files[0]) uploadFile(e.target.files[0]); });
+
+function showToast(msg, type) {
+  const t = $('uploadToast');
+  t.textContent = msg; t.className = `toast ${type}`;
+  setTimeout(() => t.className = 'toast', 5000);
+}
+
+const BANK_LABELS = { chase_credit:'Chase credit', chase_checking:'Chase checking', capital_one:'Capital One', discover:'Discover', auto:'unknown' };
+
+async function uploadFile(file) {
+  const accountName = $('accountName').value.trim() || file.name.replace(/\.csv$/i,'');
+  const form = new FormData();
+  form.append('file', file);
+  form.append('account', accountName);
+  form.append('account_type', 'credit_card');
+  form.append('bank', 'auto');
+
+  dropZone.classList.add('loading');
+  try {
+    const res  = await fetch('/api/upload', { method:'POST', body:form });
+    const data = await res.json();
+    if (!res.ok) { showToast(data.error, 'error'); return; }
+    const bankLabel = BANK_LABELS[data.bank] || data.bank;
+    showToast(`✓ ${bankLabel} · Imported ${data.inserted} transactions (${data.skipped} duplicates skipped)`, 'success');
+    $('fileInput').value = '';
+    await refreshAll();
+  } catch(e) {
+    showToast('Upload failed', 'error');
+  } finally {
+    dropZone.classList.remove('loading');
+  }
+}
+
+// ── Data loading ──────────────────────────────────────────────────────────────
+async function refreshAll() {
+  await Promise.all([loadMonths(), loadAccounts(), loadCategories()]);
+  await loadSpending();
+  await loadTransactions();
+  if (currentTab === 'cashflow') await loadCashflow();
+}
+
+async function loadMonths() {
+  const months = await fetch('/api/months').then(r => r.json());
+  const sel = $('monthSelect'), cur = sel.value;
+  sel.innerHTML = '<option value="">All months</option>';
+  months.forEach(m => {
+    const o = document.createElement('option');
+    o.value = m; o.textContent = formatMonth(m); sel.appendChild(o);
+  });
+  if (cur && months.includes(cur)) sel.value = cur;
+  else if (months.length) sel.value = months[0];
+}
+
+async function loadAccounts() {
+  const accounts = await fetch('/api/accounts').then(r => r.json());
+  const sel = $('accountFilter'), cur = sel.value;
+  sel.innerHTML = '<option value="">All accounts</option>';
+  accounts.forEach(a => {
+    const o = document.createElement('option');
+    o.value = a; o.textContent = a; sel.appendChild(o);
+  });
+  if (cur) sel.value = cur;
+}
+
+async function loadCategories() {
+  allKnownCategories = await fetch('/api/categories').then(r => r.json());
+}
+
+async function loadSpending() {
+  const month = $('monthSelect').value, account = $('accountFilter').value;
+  const p = new URLSearchParams();
+  if (month)   p.set('month', month);
+  if (account) p.set('account', account);
+  allSpending = await fetch('/api/spending?' + p).then(r => r.json());
+  renderCharts();
+  updateSummary();
+}
+
+async function loadTransactions() {
+  const month = $('monthSelect').value, account = $('accountFilter').value;
+  const category = $('categoryFilter').value;
+  const p = new URLSearchParams({ flow: 'expense' });
+  if (month)    p.set('month', month);
+  if (account)  p.set('account', account);
+  if (category) p.set('category', category);
+  allTransactions = await fetch('/api/transactions?' + p).then(r => r.json());
+  renderTransactions();
+}
+
+// ── Cashflow ──────────────────────────────────────────────────────────────────
+async function loadCashflow() {
+  const data = await fetch('/api/cashflow').then(r => r.json());
+  renderCashflowChart(data);
+  renderCashflowSummary(data);
+  await loadIncomeTransactions();
+}
+
+async function loadIncomeTransactions() {
+  const month = $('monthSelect').value, account = $('accountFilter').value;
+  const p = new URLSearchParams({ flow: 'income' });
+  if (month)   p.set('month', month);
+  if (account) p.set('account', account);
+  const rows = await fetch('/api/transactions?' + p).then(r => r.json());
+  renderIncomeTable(rows);
+}
+
+function renderCashflowSummary(data) {
+  const totalIncome   = data.reduce((s, r) => s + r.income, 0);
+  const totalSpending = data.reduce((s, r) => s + r.spending, 0);
+  const totalSavings  = totalIncome - totalSpending;
+  const rate          = totalIncome > 0 ? (totalSavings / totalIncome * 100) : 0;
+
+  $('cfIncome').textContent   = totalIncome   ? fmt(totalIncome)   : '—';
+  $('cfSpending').textContent = totalSpending ? fmt(totalSpending) : '—';
+  $('cfSavings').textContent  = totalIncome   ? fmt(totalSavings)  : '—';
+  $('cfSavings').className    = 'value ' + (totalSavings >= 0 ? 'positive' : 'negative');
+  $('cfRate').textContent     = totalIncome   ? rate.toFixed(1) + '%' : '—';
+  $('cfRate').className       = 'value ' + (rate >= 0 ? 'positive' : 'negative');
+  $('cfPeriod').textContent   = data.length ? `${data.length} month(s)` : 'no data';
+}
+
+function renderCashflowChart(data) {
+  if (!data.length) return;
+  const labels   = data.map(r => formatMonth(r.month));
+  const incomes  = data.map(r => r.income);
+  const spendings = data.map(r => r.spending);
+  const savings  = data.map(r => r.savings);
+
+  const ctx = $('cashflowChart').getContext('2d');
+  if (cashflowChart) cashflowChart.destroy();
+  cashflowChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Income',   data: incomes,   backgroundColor: '#34c75988', borderColor: '#34c759', borderWidth:1, borderRadius:5 },
+        { label: 'Spending', data: spendings, backgroundColor: '#ff6b3588', borderColor: '#ff6b35', borderWidth:1, borderRadius:5 },
+        { label: 'Savings',  data: savings,   backgroundColor: savings.map(v => v >= 0 ? '#0071e388' : '#ff3b3088'),
+                                              borderColor:     savings.map(v => v >= 0 ? '#0071e3'   : '#ff3b30'),
+                                              borderWidth:1, borderRadius:5 },
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${fmt(ctx.parsed.y)}` } }
+      },
+      scales: {
+        y: { ticks: { callback: v => '$' + v.toLocaleString() }, grid: { color:'#f2f2f7' } },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+}
+
+function renderIncomeTable(rows) {
+  const container = $('incomeBody');
+  if (!rows.length) {
+    container.innerHTML = `<div class="empty"><div class="icon">💰</div><p>No income transactions yet. Upload a checking account CSV.</p></div>`;
+    return;
+  }
+  container.innerHTML = `
+    <table>
+      <thead><tr><th>Date</th><th>Description</th><th>Account</th><th style="text-align:right">Amount</th></tr></thead>
+      <tbody>
+        ${rows.map(t => `
+          <tr>
+            <td style="color:#6e6e73;white-space:nowrap">${t.date}</td>
+            <td>${escHtml(t.description)}</td>
+            <td style="color:#6e6e73;font-size:12px">${escHtml(t.account)}</td>
+            <td class="amount positive">${fmt(t.amount)}</td>
+          </tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+// ── Dashboard charts ──────────────────────────────────────────────────────────
+$('monthSelect').addEventListener('change',  () => { loadSpending(); loadTransactions(); if (currentTab==='cashflow') loadIncomeTransactions(); });
+$('accountFilter').addEventListener('change',() => { loadSpending(); loadTransactions(); if (currentTab==='cashflow') loadCashflow(); });
+$('categoryFilter').addEventListener('change', loadTransactions);
+$('showExcluded').addEventListener('change', e => { showExcluded = e.target.checked; renderTransactions(); });
+
+function aggregateByCategory(data) {
+  const totals = {};
+  Object.values(data).forEach(m => {
+    Object.entries(m).forEach(([cat, amt]) => { totals[cat] = (totals[cat]||0) + amt; });
+  });
+  return totals;
+}
+
+function renderCharts() {
+  const totals = aggregateByCategory(allSpending);
+  const sorted = Object.entries(totals).sort((a,b) => b[1]-a[1]);
+  const labels = sorted.map(([c]) => c);
+  const values = sorted.map(([,v]) => +v.toFixed(2));
+
+  if (!sorted.length) {
+    if (doughnutChart) { doughnutChart.destroy(); doughnutChart = null; }
+    $('categoryList').innerHTML = '<div class="empty" style="padding:32px 0"><div class="icon" style="font-size:32px">📊</div><p>No data yet</p></div>';
+    return;
+  }
+
+  // update category filter dropdown
+  const catSel = $('categoryFilter'), curCat = catSel.value;
+  catSel.innerHTML = '<option value="">All categories</option>';
+  labels.forEach(c => { const o = document.createElement('option'); o.value=c; o.textContent=c; catSel.appendChild(o); });
+  if (curCat) catSel.value = curCat;
+
+  // ── Category list ──
+  const grandTotal = values.reduce((a,b) => a+b, 0);
+  $('categoryList').innerHTML = `<div class="cat-list">${
+    sorted.map(([cat, amt], i) => {
+      const color = COLORS[i % COLORS.length];
+      const pct   = grandTotal > 0 ? (amt / grandTotal * 100) : 0;
+      return `
+        <div class="cat-row" onclick="filterByCategory('${escHtml(cat)}')">
+          <span class="cat-dot"   style="background:${color}"></span>
+          <span class="cat-name">${escHtml(cat)}</span>
+          <div  class="cat-bar-track">
+            <div class="cat-bar-fill" style="width:${pct.toFixed(1)}%;background:${color}"></div>
+          </div>
+          <span class="cat-amount">${fmt(amt)}</span>
+          <span class="cat-pct">${pct.toFixed(1)}%</span>
+        </div>`;
+    }).join('')
+  }</div>`;
+
+  // ── Doughnut chart ──
+  const doCtx = $('doughnutChart').getContext('2d');
+  if (doughnutChart) doughnutChart.destroy();
+  doughnutChart = new Chart(doCtx, {
+    type:'doughnut',
+    data:{ labels, datasets:[{ data:values, backgroundColor:labels.map((_,i)=>COLORS[i%COLORS.length]), borderWidth:2, borderColor:'#fff' }] },
+    options:{ responsive:true, cutout:'62%', plugins:{ legend:{position:'right',labels:{boxWidth:12,font:{size:12}}}, tooltip:{callbacks:{label:ctx=>` ${ctx.label}: ${fmt(ctx.parsed)} (${(ctx.parsed/values.reduce((a,b)=>a+b,0)*100).toFixed(1)}%)`}} } }
+  });
+}
+
+function filterByCategory(cat) {
+  const sel = $('categoryFilter');
+  sel.value = (sel.value === cat) ? '' : cat;  // toggle off if already selected
+  loadTransactions();
+}
+
+// ── Summary cards ─────────────────────────────────────────────────────────────
+function updateSummary() {
+  const totals     = aggregateByCategory(allSpending);
+  const grandTotal = Object.values(totals).reduce((a,b)=>a+b,0);
+  const months     = Object.keys(allSpending);
+  const sorted     = Object.entries(totals).sort((a,b)=>b[1]-a[1]);
+
+  $('totalSpent').textContent = grandTotal ? fmt(grandTotal) : '—';
+  const activeTxCount = allTransactions.filter(t => t.category !== 'EXCLUDE').length;
+  $('txCount').textContent    = activeTxCount || '—';
+  $('summaryPeriod').textContent = $('monthSelect').value ? formatMonth($('monthSelect').value) : `${months.length} month(s)`;
+
+  if (sorted.length) {
+    $('topCategory').textContent      = sorted[0][0];
+    $('topCategoryAmount').textContent = fmt(sorted[0][1]);
+  } else {
+    $('topCategory').textContent = $('topCategoryAmount').textContent = '—';
+  }
+  $('avgMonth').textContent = months.length ? fmt(grandTotal / months.length) : '—';
+}
+
+// ── Transactions table ────────────────────────────────────────────────────────
+function renderTransactions() {
+  updateSummary();
+  const container = $('txBody');
+  const month = $('monthSelect').value, cat = $('categoryFilter').value;
+  $('txTitle').textContent = `Transactions${month?' — '+formatMonth(month):''}${cat?' — '+cat:''}`;
+
+  // Separate excluded and active
+  const excluded = allTransactions.filter(t => t.category === 'EXCLUDE');
+  const active   = allTransactions.filter(t => t.category !== 'EXCLUDE');
+  const visible  = showExcluded ? [...active, ...excluded] : active;
+
+  // Update checkbox label count
+  const cb = $('showExcluded');
+  if (cb) {
+    const lbl = cb.parentElement;
+    lbl.childNodes[lbl.childNodes.length - 1].textContent =
+      ` Show excluded${excluded.length ? ` (${excluded.length})` : ''}`;
+  }
+
+  if (!visible.length && !allTransactions.length) {
+    container.innerHTML = `<div class="empty"><div class="icon">🧾</div><p>${Object.keys(allSpending).length?'No transactions for this filter.':'Upload a CSV to get started.'}</p></div>`;
+    return;
+  }
+  if (!visible.length) {
+    container.innerHTML = `<div class="empty"><div class="icon">🧾</div><p>No transactions for this filter.</p></div>`;
+    return;
+  }
+
+  const allCats = [...new Set(active.map(t=>t.category))];
+  const colorMap = {};
+  allCats.forEach((c,i) => colorMap[c] = COLORS[i%COLORS.length]);
+
+  container.innerHTML = `
+    <table>
+      <thead><tr><th>Date</th><th>Description</th><th>Account</th><th>Category</th><th style="text-align:right">Amount</th></tr></thead>
+      <tbody>
+        ${visible.map(t => {
+          const isExcluded = t.category === 'EXCLUDE';
+          const badgeStyle = isExcluded
+            ? `class="badge badge-exclude"`
+            : `class="badge" style="background:${colorMap[t.category]||'#e5e5ea'}22;color:${colorMap[t.category]||'#636366'}"`;
+          return `
+          <tr class="${isExcluded ? 'tx-excluded' : ''}">
+            <td style="color:#6e6e73;white-space:nowrap">${t.date}</td>
+            <td class="tx-desc">${escHtml(t.description)}</td>
+            <td style="color:#6e6e73;font-size:12px">${escHtml(t.account)}</td>
+            <td><span ${badgeStyle} onclick="openCatEditor(event,${t.id},'${escHtml(t.category)}')" title="Click to edit">${isExcluded ? '🚫 Excluded' : escHtml(t.category)}</span></td>
+            <td class="amount">${fmt(t.amount)}</td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table>`;
+}
+
+// ── Category editor popover ───────────────────────────────────────────────────
+function openCatEditor(event, txId, currentCategory) {
+  event.stopPropagation();
+  closePopover();
+  const popover = document.createElement('div');
+  popover.className = 'cat-popover'; popover.id = 'catPopover';
+  const input = document.createElement('input');
+  input.type = 'text'; input.placeholder = 'Search or type new category…'; input.value = currentCategory;
+  const ul = document.createElement('ul');
+
+  // Pinned EXCLUDE option above the search list
+  const excludePin = document.createElement('div');
+  excludePin.className = 'cat-exclude-pin' + (currentCategory === 'EXCLUDE' ? ' active' : '');
+  excludePin.innerHTML = '🚫 <span>Exclude from tracking</span>';
+  excludePin.onclick = () => applyCategory(txId, 'EXCLUDE');
+  popover.appendChild(excludePin);
+
+  function renderList(filter) {
+    const q = filter.toLowerCase();
+    // Never show EXCLUDE in the search results — it's pinned above
+    const matches = allKnownCategories.filter(c => c !== 'EXCLUDE' && c.toLowerCase().includes(q));
+    const showCreate = filter && filter.toUpperCase() !== 'EXCLUDE' && !allKnownCategories.some(c => c !== 'EXCLUDE' && c.toLowerCase() === q);
+    ul.innerHTML = '';
+    if (showCreate) {
+      const li = document.createElement('li'); li.textContent = `+ Create "${filter}"`; li.style.color = '#0071e3';
+      li.onclick = () => applyCategory(txId, filter); ul.appendChild(li);
+    }
+    matches.forEach(cat => {
+      const li = document.createElement('li'); li.textContent = cat;
+      if (cat === currentCategory) li.classList.add('active');
+      li.onclick = () => applyCategory(txId, cat); ul.appendChild(li);
+    });
+  }
+
+  input.addEventListener('input', () => renderList(input.value));
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { const v = input.value.trim(); if (v) applyCategory(txId, v); }
+    else if (e.key === 'Escape') closePopover();
+  });
+
+  popover.insertBefore(input, excludePin); popover.appendChild(ul); document.body.appendChild(popover);
+
+  // Populate first so we know the real height before positioning
+  renderList(''); input.focus();
+
+  const rect = event.target.getBoundingClientRect();
+  const ph   = popover.offsetHeight;
+  const spaceBelow = window.innerHeight - rect.bottom - 8;
+  const spaceAbove = rect.top - 8;
+
+  // Flip above when not enough room below (and more room above)
+  const top = (spaceBelow >= ph || spaceBelow >= spaceAbove)
+    ? rect.bottom + 4
+    : Math.max(8, rect.top - ph - 4);
+
+  popover.style.top  = top + 'px';
+  popover.style.left = Math.min(rect.left, window.innerWidth - 230) + 'px';
+}
+
+async function applyCategory(txId, newCategory) {
+  closePopover();
+
+  // 1. Save the single transaction first
+  const res = await fetch(`/api/transaction/${txId}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ category: newCategory }),
+  });
+  if (!res.ok) return;
+
+  // Update local cache immediately so the table re-renders fast
+  const tx = allTransactions.find(t => t.id === txId);
+  if (tx) tx.category = newCategory;
+  if (!allKnownCategories.includes(newCategory)) allKnownCategories.push(newCategory);
+  renderTransactions();
+  await loadSpending();
+
+  // 2. Fetch counts for the reclassify prompt (in background)
+  // Skip reclassify modal for EXCLUDE — user can exclude individually
+  if (!tx || newCategory === 'EXCLUDE') return;
+  const preview = await fetch('/api/reclassify/preview', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ description: tx.description, exclude_id: txId }),
+  }).then(r => r.json());
+
+  // Always show modal so user can create a substring rule for future imports,
+  // even when no other existing transactions currently match.
+  showReclassifyModal(tx.description, newCategory, txId, preview);
+}
+
+function showReclassifyModal(description, newCategory, excludeId, preview) {
+  document.getElementById('reclassifyModal')?.remove();
+
+  const backdrop = document.createElement('div');
+  backdrop.className = 'modal-backdrop';
+  backdrop.id = 'reclassifyModal';
+  document.body.appendChild(backdrop);
+
+  async function doReclassify(matchType, matchString) {
+    backdrop.remove();
+    const body = { description, match_type: matchType, category: newCategory, exclude_id: excludeId };
+    if (matchString !== undefined) body.match_string = matchString;
+    const data = await fetch('/api/reclassify', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).then(r => r.json());
+    showToast(`✓ Reclassified ${data.updated} additional transaction${data.updated !== 1 ? 's' : ''} as "${newCategory}" · Rule saved`, 'success');
+    await refreshAll();
+  }
+
+  function renderMain() {
+    const shortName = description.length > 36 ? description.slice(0, 36) + '…' : description;
+    const noMatches = preview.exact === 0 && preview.partial === 0;
+    backdrop.innerHTML = `
+      <div class="modal" role="dialog">
+        <h3>${noMatches ? 'Save a rule for future imports?' : 'Reclassify other transactions?'}</h3>
+        <p>${noMatches
+          ? `No other transactions match <strong>"${escHtml(shortName)}"</strong> right now, but you can save a rule so future imports are automatically categorised as <strong>"${escHtml(newCategory)}"</strong>.`
+          : `Reclassify other <strong>"${escHtml(shortName)}"</strong> transactions to <strong>"${escHtml(newCategory)}"</strong>?`
+        }</p>
+        <div class="modal-actions">
+          ${preview.exact > 0 ? `
+          <button class="modal-btn primary" id="reclassifyExact">
+            <span>Exact name match</span>
+            <span class="count">${preview.exact} transaction${preview.exact !== 1 ? 's' : ''}</span>
+          </button>` : ''}
+          <button class="modal-btn" id="reclassifyPartial">
+            <span>Choose substring to match ›</span>
+            <span class="count">${preview.partial > 0 ? `${preview.partial} transaction${preview.partial !== 1 ? 's' : ''}` : 'saves rule for future'}</span>
+          </button>
+          <button class="modal-skip" id="reclassifySkip">${noMatches ? 'Skip — don\'t save a rule' : 'Keep other transactions as-is'}</button>
+        </div>
+      </div>`;
+    backdrop.querySelector('#reclassifyExact')?.addEventListener('click', () => doReclassify('exact'));
+    backdrop.querySelector('#reclassifyPartial').addEventListener('click', () => renderSlidingWindow());
+    backdrop.querySelector('#reclassifySkip').addEventListener('click', () => backdrop.remove());
+  }
+
+  function renderSlidingWindow() {
+    const initKey = preview.key || description;
+    const s0 = description.indexOf(initKey);
+    let startIdx = s0 >= 0 ? s0 : 0;
+    let endIdx   = s0 >= 0 ? s0 + initKey.length : description.length;
+    const maxLen = description.length;
+
+    backdrop.innerHTML = `
+      <div class="modal" role="dialog">
+        <h3>Choose match substring</h3>
+        <p>Drag the handles to select which part of the name to match against all transactions.</p>
+        <div class="sw-desc" id="swDesc"></div>
+        <div class="sw-sliders">
+          <div class="sw-sliders-wrap">
+            <div class="sw-track-fill" id="swFill"></div>
+            <input type="range" id="swStart" min="0" max="${maxLen}" value="${startIdx}" step="1" />
+            <input type="range" id="swEnd"   min="0" max="${maxLen}" value="${endIdx}"   step="1" />
+          </div>
+          <div class="sw-labels"><span>◀ start</span><span>end ▶</span></div>
+        </div>
+        <div class="sw-count" id="swCount">…</div>
+        <div class="modal-actions">
+          <button class="modal-btn primary" id="swApply">Apply reclassification</button>
+          <button class="modal-skip" id="swBack">← Back</button>
+        </div>
+      </div>`;
+
+    const swDesc  = backdrop.querySelector('#swDesc');
+    const swFill  = backdrop.querySelector('#swFill');
+    const swCount = backdrop.querySelector('#swCount');
+    const swStart = backdrop.querySelector('#swStart');
+    const swEnd   = backdrop.querySelector('#swEnd');
+
+    function renderDesc(s, e) {
+      swDesc.innerHTML =
+        `<span class="sw-before">${escHtml(description.slice(0, s))}</span>` +
+        `<span class="sw-sel">${escHtml(description.slice(s, e)) || '&nbsp;'}</span>` +
+        `<span class="sw-after">${escHtml(description.slice(e))}</span>`;
+    }
+
+    function updateFill(s, e) {
+      swFill.style.left  = (s / maxLen * 100) + '%';
+      swFill.style.width = ((e - s) / maxLen * 100) + '%';
+    }
+
+    let debounceTimer;
+    function updateCount(s, e) {
+      const matchStr = description.slice(s, e);
+      if (!matchStr) { swCount.innerHTML = '<em>Select a range above</em>'; return; }
+      swCount.innerHTML = '…';
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(async () => {
+        const res = await fetch('/api/reclassify/preview', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ description, match_string: matchStr, exclude_id: excludeId }),
+        }).then(r => r.json());
+        const n = res.partial;
+        swCount.innerHTML = `Matching <span class="sw-match-str">"${escHtml(matchStr)}"</span> — <strong>${n} transaction${n !== 1 ? 's' : ''}</strong> will be updated`;
+        startIdx = s; endIdx = e;
+      }, 220);
+    }
+
+    function sync() {
+      let s = parseInt(swStart.value), e = parseInt(swEnd.value);
+      if (s >= e) {
+        if (document.activeElement === swStart) { s = Math.max(0, e - 1); swStart.value = s; }
+        else { e = Math.min(maxLen, s + 1); swEnd.value = e; }
+      }
+      startIdx = s; endIdx = e;
+      renderDesc(s, e); updateFill(s, e); updateCount(s, e);
+    }
+
+    swStart.addEventListener('input', sync);
+    swEnd.addEventListener('input', sync);
+    backdrop.querySelector('#swApply').addEventListener('click', () => {
+      const matchStr = description.slice(startIdx, endIdx);
+      if (matchStr) doReclassify('partial', matchStr);
+    });
+    backdrop.querySelector('#swBack').addEventListener('click', renderMain);
+
+    sync();
+  }
+
+  backdrop.addEventListener('click', e => { if (e.target === backdrop) backdrop.remove(); });
+  renderMain();
+}
+
+function closePopover() {
+  const p = document.getElementById('catPopover'); if (p) p.remove();
+}
+document.addEventListener('click', e => {
+  const p = document.getElementById('catPopover');
+  if (p && !p.contains(e.target)) closePopover();
+});
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function formatMonth(ym) {
+  const [y,m] = ym.split('-');
+  return new Date(+y,+m-1,1).toLocaleString('en-US',{month:'long',year:'numeric'});
+}
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+// ── Accounts management popover ───────────────────────────────────────────────
+async function toggleAccountsPopover(event) {
+  event.stopPropagation();
+  if (document.getElementById('acctPopover')) { closeAccountsPopover(); return; }
+
+  // Fetch current accounts with row counts
+  const accounts = await fetch('/api/accounts/detail').then(r => r.json());
+
+  const popover = document.createElement('div');
+  popover.id = 'acctPopover';
+  popover.className = 'acct-popover';
+
+  const rebuild = (list) => {
+    popover.innerHTML = '';
+    const hdr = document.createElement('div');
+    hdr.className = 'acct-popover-header';
+    hdr.textContent = 'Imported accounts';
+    popover.appendChild(hdr);
+
+    if (!list.length) {
+      const empty = document.createElement('div');
+      empty.style.cssText = 'padding:10px 12px;font-size:13px;color:#6e6e73';
+      empty.textContent = 'No accounts imported yet.';
+      popover.appendChild(empty);
+    }
+
+    list.forEach(({ account, count }) => {
+      const row = document.createElement('div');
+      row.className = 'acct-item';
+      row.innerHTML = `
+        <span class="acct-item-name" title="${escHtml(account)}">${escHtml(account)}</span>
+        <span class="acct-item-count">${count} tx</span>
+        <button class="acct-delete-btn" title="Delete this account">🗑</button>`;
+      row.querySelector('.acct-delete-btn').onclick = async (e) => {
+        e.stopPropagation();
+        if (!confirm(`Delete all ${count} transactions from "${account}"?`)) return;
+        await fetch(`/api/account/${encodeURIComponent(account)}`, { method: 'DELETE' });
+        const idx = list.findIndex(a => a.account === account);
+        list.splice(idx, 1);
+        rebuild(list);
+        await refreshAll();
+        showToast(`"${account}" deleted.`, 'success');
+      };
+      popover.appendChild(row);
+    });
+
+    const hr2 = document.createElement('hr'); hr2.className = 'acct-divider';
+    popover.appendChild(hr2);
+
+    // Rules button
+    const rulesBtn = document.createElement('button');
+    rulesBtn.className = 'acct-clear-all';
+    rulesBtn.style.color = '#0071e3';
+    rulesBtn.textContent = '⚙︎ View category rules';
+    rulesBtn.onclick = (e) => { e.stopPropagation(); closeAccountsPopover(); showRulesModal(); };
+    popover.appendChild(rulesBtn);
+
+    if (list.length) {
+      const hr = document.createElement('hr'); hr.className = 'acct-divider';
+      popover.appendChild(hr);
+      const clearAll = document.createElement('button');
+      clearAll.className = 'acct-clear-all';
+      clearAll.textContent = '🗑 Delete all data';
+      clearAll.onclick = async (e) => {
+        e.stopPropagation();
+        if (!confirm('Delete ALL imported transactions? This cannot be undone.')) return;
+        await fetch('/api/reset', { method: 'POST' });
+        closeAccountsPopover();
+        allSpending = {}; allTransactions = [];
+        await refreshAll();
+        showToast('All data cleared.', 'success');
+      };
+      popover.appendChild(clearAll);
+    }
+  };
+
+  rebuild(accounts);
+  document.body.appendChild(popover);
+
+  // Position below the button
+  const rect = $('manageBtn').getBoundingClientRect();
+  popover.style.top  = (rect.bottom + 6) + 'px';
+  popover.style.right = (window.innerWidth - rect.right) + 'px';
+}
+
+function closeAccountsPopover() {
+  const p = document.getElementById('acctPopover'); if (p) p.remove();
+}
+
+// ── Rules modal ───────────────────────────────────────────────────────────────
+async function showRulesModal() {
+  document.getElementById('rulesModal')?.remove();
+  const rules = await fetch('/api/rules').then(r => r.json());
+
+  const backdrop = document.createElement('div');
+  backdrop.className = 'modal-backdrop';
+  backdrop.id = 'rulesModal';
+
+  function render() {
+    backdrop.innerHTML = `
+      <div class="modal" style="width:480px;max-height:80vh;display:flex;flex-direction:column">
+        <h3 style="margin-bottom:4px">Category Rules</h3>
+        <p style="margin-bottom:14px">Applied automatically to every future import. Exact rules take priority over substring rules.</p>
+        <div style="overflow-y:auto;flex:1">
+          ${rules.length === 0 ? `<div class="empty" style="padding:24px 0"><div class="icon" style="font-size:28px">📋</div><p>No rules yet. Change a category on any transaction to create one.</p></div>` :
+          `<table style="width:100%;border-collapse:collapse;font-size:13px">
+            <thead>
+              <tr>
+                <th style="text-align:left;padding:6px 10px;color:#6e6e73;font-size:11px;text-transform:uppercase;border-bottom:1px solid #e5e5ea">Type</th>
+                <th style="text-align:left;padding:6px 10px;color:#6e6e73;font-size:11px;text-transform:uppercase;border-bottom:1px solid #e5e5ea">Match</th>
+                <th style="text-align:left;padding:6px 10px;color:#6e6e73;font-size:11px;text-transform:uppercase;border-bottom:1px solid #e5e5ea">Category</th>
+                <th style="border-bottom:1px solid #e5e5ea"></th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rules.map(r => `
+                <tr class="rule-row" data-id="${r.id}">
+                  <td style="padding:9px 10px;border-bottom:1px solid #f2f2f7">
+                    <span style="font-size:11px;padding:2px 7px;border-radius:20px;background:${r.match_type==='exact'?'#e8f0fe':'#fff0e8'};color:${r.match_type==='exact'?'#0071e3':'#c05000'}">${r.match_type}</span>
+                  </td>
+                  <td style="padding:9px 10px;border-bottom:1px solid #f2f2f7;font-family:ui-monospace,monospace;font-size:12px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escHtml(r.match_value)}">${escHtml(r.match_value)}</td>
+                  <td style="padding:9px 10px;border-bottom:1px solid #f2f2f7;font-weight:500">${escHtml(r.category)}</td>
+                  <td style="padding:9px 10px;border-bottom:1px solid #f2f2f7;text-align:right">
+                    <button class="acct-delete-btn rule-delete" data-id="${r.id}" title="Delete rule">🗑</button>
+                  </td>
+                </tr>`).join('')}
+            </tbody>
+          </table>`}
+        </div>
+        <div style="margin-top:16px;text-align:right">
+          <button class="modal-skip" id="rulesClose" style="margin:0;width:auto;display:inline-block;padding:8px 18px">Close</button>
+        </div>
+      </div>`;
+
+    backdrop.querySelectorAll('.rule-delete').forEach(btn => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const id = parseInt(btn.dataset.id);
+        if (!confirm('Delete this rule? Future imports will no longer use it.')) return;
+        await fetch(`/api/rules/${id}`, { method: 'DELETE' });
+        const idx = rules.findIndex(r => r.id === id);
+        if (idx !== -1) rules.splice(idx, 1);
+        render();
+      });
+    });
+    backdrop.querySelector('#rulesClose').addEventListener('click', () => backdrop.remove());
+  }
+
+  backdrop.addEventListener('click', e => { if (e.target === backdrop) backdrop.remove(); });
+  document.body.appendChild(backdrop);
+  render();
+}
+document.addEventListener('click', e => {
+  const p = document.getElementById('acctPopover');
+  if (p && !p.contains(e.target)) closeAccountsPopover();
+});
+
+// ── Show/hide account-type pills (only relevant for Chase) ───────────────────
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+refreshAll();
+</script>
+</body>
+</html>
